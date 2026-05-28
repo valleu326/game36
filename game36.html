@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>36点游戏</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  display:flex; justify-content:center; align-items:center; min-height:100vh;
+  background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+}
+.container {
+  background:rgba(255,255,255,.05); border-radius:24px; padding:40px;
+  -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 25px 60px rgba(0,0,0,.4); text-align:center; max-width:480px; width:90%;
+}
+h1 { color:#fff; font-size:32px; letter-spacing:4px; margin-bottom:8px; }
+.subtitle { color:rgba(255,255,255,.5); font-size:14px; }
+.subtitle-row { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:32px; }
+.help-link { background:rgba(102,126,234,.15); border:1px solid rgba(102,126,234,.3); border-radius:12px; padding:4px 12px; color:rgba(255,255,255,.7); font-size:13px; cursor:pointer; transition:all .15s; }
+.help-link:hover { background:rgba(102,126,234,.3); color:#fff; }
+
+/* difficulty */
+.diff-row { display:flex; gap:8px; justify-content:center; margin-bottom:24px; }
+.diff-btn {
+  padding:8px 22px; border-radius:20px; border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.06); color:rgba(255,255,255,.6); font-size:14px;
+  cursor:pointer; transition:all .2s;
+}
+.diff-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
+.diff-btn.on.easy  { background:rgba(0,255,100,.2);  border-color:rgba(0,255,100,.5);  color:#00ff64; }
+.diff-btn.on.medium{ background:rgba(245,158,11,.2);  border-color:rgba(245,158,11,.5);  color:#f59e0b; }
+.diff-btn.on.hard  { background:rgba(255,80,80,.2);  border-color:rgba(255,80,80,.5);  color:#ff5050; }
+
+/* score */
+.score { display:flex; justify-content:center; gap:32px; align-items:center; margin-bottom:28px; }
+.score-item { color:rgba(255,255,255,.6); font-size:14px; }
+.score-item span { color:#fff; font-size:22px; font-weight:bold; display:block; }
+.score-divider { width:1px; height:36px; background:rgba(255,255,255,.1); }
+
+/* number cards */
+.numbers { display:flex; gap:16px; justify-content:center; margin-bottom:32px; }
+.card {
+  width:80px; height:72px; border-radius:16px;
+  background:linear-gradient(145deg,#667eea,#764ba2);
+  color:#fff; font-size:30px; font-weight:bold;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 8px 24px rgba(102,126,234,.4);
+  cursor:pointer; user-select:none; transition:transform .15s,box-shadow .15s;
+  overflow:hidden; white-space:nowrap;
+}
+.card:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(102,126,234,.6); }
+.card:active { transform:scale(.95); }
+.card.used { opacity:.3; cursor:default; transform:none; box-shadow:none; }
+.card.sel {
+  outline:3px solid #ffd700; outline-offset:3px;
+  transform:translateY(-4px); box-shadow:0 12px 32px rgba(255,215,0,.5);
+}
+.card.res {
+  background:linear-gradient(145deg,#f093fb,#f5576c);
+  box-shadow:0 8px 24px rgba(240,147,251,.4);
+  font-size:24px;
+}
+.card.res:hover { box-shadow:0 12px 32px rgba(240,147,251,.6); }
+
+/* step history */
+.steps {
+  display:flex; align-items:center; gap:6px; justify-content:center; flex-wrap:wrap;
+  min-height:36px; margin-bottom:20px; padding:8px 16px;
+  background:rgba(255,255,255,.05); border-radius:10px;
+}
+.steps .s {
+  padding:4px 10px; border-radius:6px;
+  background:rgba(255,255,255,.08); color:rgba(255,255,255,.6);
+  font-size:14px; font-family:monospace;
+}
+.steps .s.arr { background:none; padding:0 2px; color:rgba(255,255,255,.3); }
+
+/* operator buttons */
+.ops { display:flex; gap:12px; justify-content:center; margin-bottom:24px; flex-wrap:nowrap; }
+.ops button {
+  width:60px; height:60px; min-width:60px; border-radius:14px; font-size:26px; font-weight:bold;
+  flex-shrink:0;
+  background:rgba(102,126,234,.25); color:#fff; border:2px solid rgba(102,126,234,.35);
+  cursor:pointer; transition:all .15s;
+}
+.ops button:hover { background:rgba(102,126,234,.45); transform:translateY(-2px); }
+.ops button:active { transform:scale(.93); }
+.ops button.on {
+  background:#667eea; color:#fff; border-color:#667eea;
+  box-shadow:0 0 24px rgba(102,126,234,.6),0 0 48px rgba(102,126,234,.3);
+  transform:scale(1.08); outline:3px solid #ffd700; outline-offset:3px;
+}
+
+/* action buttons */
+.actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+.act {
+  height:52px; padding:0 24px; border-radius:14px; border:none;
+  font-size:16px; font-weight:bold; cursor:pointer; transition:all .15s;
+}
+.act.dim { background:rgba(255,255,255,.08); color:rgba(255,255,255,.7); border:1px solid rgba(255,255,255,.2); }
+.act.dim:hover { background:rgba(255,255,255,.18); color:#fff; }
+.act.gold { background:rgba(255,255,255,.08); color:#ffd700; border:1px solid rgba(255,215,0,.3); }
+.act.gold:hover { background:rgba(255,215,0,.15); }
+.act.fresh { background:linear-gradient(135deg,#a8edea,#fed6e3); color:#1a1a2e; box-shadow:0 6px 20px rgba(168,237,234,.3); }
+.act.fresh:hover { transform:translateY(-2px); box-shadow:0 10px 28px rgba(168,237,234,.5); }
+
+/* result bar */
+.result {
+  margin-top:24px; padding:16px; border-radius:12px; font-size:18px; font-weight:bold; display:none;
+}
+.result.ok  { display:block; background:rgba(0,255,100,.12);  color:#00ff64; border:1px solid rgba(0,255,100,.3); }
+.result.err { display:block; background:rgba(255,80,80,.12);  color:#ff5050; border:1px solid rgba(255,80,80,.3); }
+.result.hint{ display:block; background:rgba(255,215,0,.1);   color:#ffd700; border:1px solid rgba(255,215,0,.3); }
+
+/* modals */
+.modal {
+  position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.6); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  display:flex; justify-content:center; align-items:center;
+  z-index:1000; opacity:0; pointer-events:none; transition:opacity .25s;
+}
+.modal.show { opacity:1; pointer-events:auto; }
+.modal-box {
+  background:#1e1c3a; border-radius:20px; padding:32px;
+  max-width:440px; width:90%; max-height:80vh; overflow-y:auto;
+  border:1px solid rgba(255,255,255,.15); box-shadow:0 20px 50px rgba(0,0,0,.5);
+  text-align:left; color:rgba(255,255,255,.85); line-height:1.8; font-size:15px;
+}
+.modal-box h2 { text-align:center; color:#fff; font-size:22px; margin-bottom:20px; letter-spacing:2px; }
+.modal-box h3 { color:#a8edea; font-size:16px; margin:18px 0 8px; }
+.modal-box p { margin-bottom:8px; }
+.modal-box .ex {
+  background:rgba(255,255,255,.06); border-radius:10px;
+  padding:10px 14px; margin:6px 0 12px; font-family:monospace; font-size:14px; color:#ffd700;
+}
+.modal-close {
+  display:block; margin:24px auto 0; padding:10px 40px; border-radius:12px; border:none;
+  background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; font-size:16px;
+  cursor:pointer; transition:transform .15s;
+}
+.modal-close:hover { transform:translateY(-2px); }
+
+.grade { font-size:72px; font-weight:bold; text-align:center; margin:16px 0; }
+.grade.you   { color:#ffd700; text-shadow:0 0 30px rgba(255,215,0,.5); }
+.grade.liang { color:#00ff64; text-shadow:0 0 30px rgba(0,255,100,.5); }
+.grade.zhong { color:#667eea; text-shadow:0 0 30px rgba(102,126,234,.5); }
+.grade.cha   { color:#ff5050; }
+
+.stat-row {
+  display:flex; justify-content:space-around; margin:16px 0; padding:12px;
+  background:rgba(255,255,255,.04); border-radius:10px;
+}
+.stat-item { text-align:center; color:rgba(255,255,255,.6); font-size:13px; }
+.stat-item b { display:block; color:#fff; font-size:22px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>三十六点</h1>
+  <div class="subtitle-row">
+    <span class="subtitle">用这 4 个数字算出 36</span>
+    <button class="help-link" onclick="toggleHelp()">帮助</button>
+  </div>
+
+  <div class="diff-row">
+    <button class="diff-btn easy" onclick="setDifficulty(1)">容易</button>
+    <button class="diff-btn medium on" onclick="setDifficulty(2)">一般</button>
+    <button class="diff-btn hard" onclick="setDifficulty(3)">困难</button>
+  </div>
+
+  <div class="score">
+    <div class="score-item">得分<span id="score">0</span></div>
+    <div class="score-divider"></div>
+    <div class="score-item">题目<span id="roundBadge">1/10</span></div>
+  </div>
+
+  <div class="numbers" id="cards"></div>
+  <div class="steps" id="steps">
+    <span style="color:rgba(255,255,255,.3);font-size:14px;">先点一个数，再点一个运算符，后点另一个数。</span>
+  </div>
+
+  <div class="ops">
+    <button data-op="+" onclick="pickOp('+')">＋</button>
+    <button data-op="-" onclick="pickOp('-')">−</button>
+    <button data-op="×" onclick="pickOp('×')">×</button>
+    <button data-op="÷" onclick="pickOp('÷')">÷</button>
+  </div>
+
+  <div class="actions">
+    <button class="act dim" onclick="undo()">撤销</button>
+    <button class="act dim" onclick="resetRound()">重来</button>
+    <button class="act gold" onclick="hint()">提示</button>
+    <button class="act fresh" onclick="skipRound()">换下一题</button>
+  </div>
+
+  <div class="result" id="result"></div>
+</div>
+
+<!-- help modal -->
+<div class="modal" id="helpModal" onclick="if(event.target===this)toggleHelp()">
+  <div class="modal-box">
+    <h2>游戏说明</h2>
+    <h3>目标</h3>
+    <p>用给出的 4 个数字，通过加减乘除算出 <b>36</b>。</p>
+    <p>每个数字<b>必须且只能使用一次</b>，数字范围 <b>1~18</b>。</p>
+    <h3>怎么玩</h3>
+    <p>按顺序点击：<b>第一个数 → 运算符 → 第二个数</b>，两个数就会合并成一个新数。</p>
+    <p>重复以上操作，直到只剩一张卡片等于 <b>36</b> 就赢了。</p>
+    <h3>难度说明</h3>
+    <p><b style="color:#00ff64;">容易</b>：不用除法也能解出来，适合新手。</p>
+    <p><b style="color:#f59e0b;">一般</b>：需要用到除法，但过程中不会出现分数。</p>
+    <p><b style="color:#ff5050;">困难</b>：过程中会出现分数，或最后一步要用大数相除。</p>
+    <h3>得分规则</h3>
+    <p>每局 <b>10 题</b>，满分 <b>100</b>。</p>
+    <p>答对得 <b>10 分</b>。用提示会降分：1 次得 <b>5 分</b>，2 次得 <b>2 分</b>，3 次得 <b>0 分</b>。跳过不得分。</p>
+    <p>评级：<b style="color:#ffd700;">优</b> ≥90 / <b style="color:#00ff64;">良</b> ≥70 / <b style="color:#667eea;">中</b> ≥40 / <b style="color:#ff5050;">差</b> ＜40</p>
+    <h3>示例</h3>
+    <div class="ex">数字：3、4、6、9<br>① 点 9 → 选「−」→ 点 6 ＝ 3<br>② 点 3 → 选「×」→ 点 3 ＝ 9<br>③ 点 9 → 选「×」→ 点 4 ＝ 36 ✓</div>
+    <div class="ex">数字：2、5、8、8 <span style="color:#ff5050;">← 困难级</span><br>① 点 2 → 选「÷」→ 点 8 ＝ 1/4<br>② 点 5 → 选「−」→ 点 1/4 ＝ 19/4<br>③ 点 19/4 → 选「×」→ 点 8 ＝ 36 ✓</div>
+    <button class="modal-close" onclick="toggleHelp()">知道了</button>
+  </div>
+</div>
+
+<!-- game-over modal -->
+<div class="modal" id="gameOverModal">
+  <div class="modal-box">
+    <h2>本局结束</h2>
+    <div class="grade" id="gradeLetter"></div>
+    <div class="stat-row">
+      <div class="stat-item">难度<b id="finalDiff"></b></div>
+      <div class="stat-item">总分<b id="finalScore"></b></div>
+      <div class="stat-item">答对<b id="finalCorrect"></b></div>
+    </div>
+    <button class="modal-close" onclick="newGame()">再来一局</button>
+  </div>
+</div>
+
+<script>
+const T = 36, ROUNDS = 10;
+let cards, pending, op, history, score = 0, correct = 0, round = 1, hintCount = 0, diff = 2;
+
+const $ = id => document.getElementById(id);
+
+// ---------- helpers ----------
+function calc(a, op, b) {
+  if (a == null || b == null) return null;
+  switch (op) { case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return b? a/b : null; }
+  return null;
+}
+
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; }
+
+function disp(c) { return c.den === 1 ? String(c.num) : c.num + '/' + c.den; }
+
+function permute(arr) {
+  if (arr.length <= 1) return [arr];
+  const res = [];
+  for (let i = 0; i < arr.length; i++)
+    for (const r of permute([...arr.slice(0,i), ...arr.slice(i+1)])) res.push([arr[i], ...r]);
+  return res;
+}
+
+// ---------- analyze puzzle tier ----------
+// 3 = no division at all, 2 = division but int intermediates, 1 = needs fractions, 0 = unsolvable
+function analyze(nums) {
+  const ops = ['+','-','*','/'];
+  const steps = [
+    (a,b,c,d,o1,o2,o3) => [calc(a,o1,b), calc(calc(a,o1,b),o2,c)],
+    (a,b,c,d,o1,o2,o3) => [calc(b,o2,c), calc(a,o1,calc(b,o2,c))],
+    (a,b,c,d,o1,o2,o3) => [calc(a,o1,b), calc(c,o3,d)],
+    (a,b,c,d,o1,o2,o3) => [calc(b,o2,c), calc(calc(b,o2,c),o3,d)],
+    (a,b,c,d,o1,o2,o3) => [calc(c,o3,d), calc(b,o2,calc(c,o3,d))],
+  ];
+  const evals = [
+    (a,b,c,d,o1,o2,o3) => calc(calc(calc(a,o1,b),o2,c),o3,d),
+    (a,b,c,d,o1,o2,o3) => calc(calc(a,o1,calc(b,o2,c)),o3,d),
+    (a,b,c,d,o1,o2,o3) => calc(calc(a,o1,b),o2,calc(c,o3,d)),
+    (a,b,c,d,o1,o2,o3) => calc(a,o1,calc(calc(b,o2,c),o3,d)),
+    (a,b,c,d,o1,o2,o3) => calc(a,o1,calc(b,o2,calc(c,o3,d))),
+  ];
+
+  let best = 0;
+  const seen = new Set();
+  for (const p of permute([0,1,2,3])) {
+    const [a,b,c,d] = p.map(i => nums[i]);
+    for (const o1 of ops) for (const o2 of ops) for (const o3 of ops)
+      for (let i = 0; i < 5; i++) {
+        const k = `${i}:${a}${o1}${b}${o2}${c}${o3}${d}`;
+        if (seen.has(k)) continue; seen.add(k);
+        const [r1, r2] = steps[i](a,b,c,d,o1,o2,o3);
+        if (r1 == null || r2 == null) continue;
+        const r3 = evals[i](a,b,c,d,o1,o2,o3);
+        if (r3 == null || Math.abs(r3 - T) >= 1e-9) continue;
+        const allInt = Number.isInteger(r1) && Number.isInteger(r2);
+        const hasDiv = o1 === '/' || o2 === '/' || o3 === '/';
+        let lastDivLarge = false;
+        if (i <= 1 && o3 === '/') lastDivLarge = r2 >= 100;
+        else if (i === 2 && o2 === '/') lastDivLarge = r1 >= 100;
+        const tier = !hasDiv ? 3 : allInt && !lastDivLarge ? 2 : 1;
+        if (tier > best) best = tier;
+        if (best === 3) return 3;
+      }
+  }
+  return best;
+}
+
+function generate() {
+  const target = { 1:3, 2:2, 3:1 }[diff];
+  while (true) {
+    const nums = Array.from({length:4}, () => Math.floor(Math.random()*18)+1);
+    const t = analyze(nums);
+    if (t === target) return nums;
+  }
+}
+
+// ---------- rendering ----------
+function render() {
+  const container = $('cards');
+  container.innerHTML = '';
+  cards.forEach((c, i) => {
+    if (c.used) return;
+    const div = document.createElement('div');
+    div.className = 'card' + (c.computed?' res':'') + (i === pending?' sel':'');
+    div.textContent = disp(c);
+    div.onclick = () => tap(i);
+    container.appendChild(div);
+  });
+
+  const alive = cards.filter(c => !c.used);
+  if (alive.length === 1 && Math.abs(alive[0].value - T) < 1e-9) {
+    const earned = hintCount >= 3 ? 0 : hintCount === 2 ? 2 : hintCount === 1 ? 5 : 10;
+    showMsg('✓ 正确！+' + earned + ' = ' + T, 'ok');
+    score += earned; correct++;
+    $('score').textContent = score;
+    setTimeout(nextRound, 1200);
+  }
+
+  document.querySelectorAll('.ops button').forEach(b =>
+    b.classList.toggle('on', op !== null && b.dataset.op === op));
+  stepsBar();
+}
+
+function stepsBar() {
+  const bar = $('steps');
+  let html = '';
+  for (let i = 0; i < history.length; i++) {
+    const h = history[i];
+    html += `<span class="s">${h.expr}=${h.val}</span>`;
+    if (i < history.length - 1) html += `<span class="s arr">,</span>`;
+  }
+  if (pending != null && op != null)
+    html += `<span class="s" style="color:#ffd700;font-weight:bold;">${disp(cards[pending])} ${op} ?</span>`;
+  else if (pending != null)
+    html += `<span class="s" style="color:#ffd700;">选中：${disp(cards[pending])}</span>`;
+  else if (!history.length)
+    html = '<span style="color:rgba(255,255,255,.3);font-size:14px;">先点一个数，再点一个运算符，后点另一个数。</span>';
+  bar.innerHTML = html || '<span style="color:rgba(255,255,255,.3);font-size:14px;">先点一个数，再点一个运算符，后点另一个数。</span>';
+}
+
+function showMsg(text, cls) {
+  const r = $('result');
+  r.textContent = text; r.className = 'result ' + cls; r.style.display = 'block';
+}
+function hideMsg() { const r = $('result'); r.style.display = 'none'; r.className = 'result'; }
+
+// ---------- interaction ----------
+function tap(idx) {
+  if (cards[idx].used) return;
+  const alive = cards.filter(c => !c.used);
+  if (alive.length === 1 && Math.abs(alive[0].value - T) >= 1e-9) return;
+  hideMsg();
+  if (pending == null) { pending = idx; op = null; }
+  else if (op == null) { pending = (idx === pending) ? null : idx; }
+  else {
+    if (idx === pending) return;
+    merge(pending, op, idx);
+    return;
+  }
+  render();
+}
+
+function pickOp(ch) {
+  hideMsg();
+  const alive = cards.filter(c => !c.used);
+  if (alive.length === 1 && Math.abs(alive[0].value - T) >= 1e-9) return;
+  if (pending == null) { showMsg('请先选择一个数字', 'err'); return; }
+  op = ch;
+  render();
+}
+
+function merge(ia, opCh, ib) {
+  const ca = cards[ia], cb = cards[ib];
+  const o = opCh === '×' ? '*' : opCh === '÷' ? '/' : opCh;
+  // exact rational arithmetic
+  let num, den;
+  switch (o) {
+    case '+': num = ca.num*cb.den + cb.num*ca.den; den = ca.den*cb.den; break;
+    case '-': num = ca.num*cb.den - cb.num*ca.den; den = ca.den*cb.den; break;
+    case '*': num = ca.num*cb.num; den = ca.den*cb.den; break;
+    case '/':
+      if (cb.num === 0) { showMsg('除数不能为 0', 'err'); pending = null; op = null; render(); return; }
+      num = ca.num*cb.den; den = ca.den*cb.num; break;
+  }
+  const g = gcd(num, den);
+  num /= g; den /= g;
+  if (den < 0) { num = -num; den = -den; }
+  const v = num / den;
+  const aStr = disp(ca), bStr = disp(cb);
+  cards[ia].used = cards[ib].used = true;
+  const ridx = cards.push({ value:v, num, den, used:false, computed:true }) - 1;
+  history.push({ a:ia, b:ib, op:opCh, ridx, expr:`${aStr}${opCh}${bStr}`, val:disp(cards[ridx]) });
+  pending = null; op = null;
+  render();
+  const alive = cards.filter(c => !c.used);
+  if (alive.length === 1 && Math.abs(alive[0].value - T) >= 1e-9)
+    showMsg('× 结果为 ' + disp(alive[0]) + '，不等于 ' + T, 'err');
+}
+
+function undo() {
+  hideMsg(); pending = null; op = null;
+  if (!history.length) { render(); return; }
+  const last = history.pop();
+  cards[last.a].used = cards[last.b].used = false;
+  cards.splice(last.ridx, 1);
+  for (const h of history) {
+    if (h.a >= last.ridx) h.a--; if (h.b >= last.ridx) h.b--; if (h.ridx > last.ridx) h.ridx--;
+  }
+  render();
+}
+
+function resetRound() {
+  const orig = cards.filter(c => !c.computed);
+  cards = orig.map(c => ({ value:c.value, num:c.num, den:c.den, used:false, computed:false }));
+  pending = null; op = null; history = []; hideMsg(); render();
+}
+
+function canReach(nums, target) {
+  if (nums.length === 1) return Math.abs(nums[0] - target) < 1e-9;
+  for (let i = 0; i < nums.length; i++) {
+    for (let j = 0; j < nums.length; j++) {
+      if (i === j) continue;
+      for (const op of ['+','-','*','/']) {
+        const v = calc(nums[i], op, nums[j]);
+        if (v == null) continue;
+        const rest = nums.filter((_, k) => k !== i && k !== j);
+        if (canReach([...rest, v], target)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function hint() {
+  hintCount++;
+  hideMsg(); pending = null; op = null;
+
+  const avail = [];
+  cards.forEach((c, i) => { if (!c.used) avail.push(i); });
+
+  // Try every pair + operator, find one that leads to a solution
+  for (let a = 0; a < avail.length; a++) {
+    for (let b = 0; b < avail.length; b++) {
+      if (a === b) continue;
+      for (const opCh of ['+','-','×','÷']) {
+        const va = cards[avail[a]].value, vb = cards[avail[b]].value;
+        const o = opCh === '×' ? '*' : opCh === '÷' ? '/' : opCh;
+        const r = calc(va, o, vb);
+        if (r == null) continue;
+        const others = avail.filter((_, k) => k !== a && k !== b).map(k => cards[k].value);
+        if (canReach([...others, r], T)) {
+          // Found valid next step — execute it
+          const aStr = disp(cards[avail[a]]), bStr = disp(cards[avail[b]]);
+          merge(avail[a], opCh, avail[b]);
+          const resStr = disp(cards[cards.length - 1]);
+          const hintScore = hintCount >= 3 ? 0 : hintCount === 2 ? 2 : 5;
+          showMsg('提示（只得 ' + hintScore + ' 分）：已自动执行 ' + aStr + opCh + bStr + '=' + resStr, 'hint');
+          return;
+        }
+      }
+    }
+  }
+  showMsg('此题无解', 'hint');
+}
+
+// ---------- round flow ----------
+function nextRound(skip) {
+  round++;
+  if (round > ROUNDS) { gameOver(); return; }
+  if (skip) $('score').textContent = score;
+  newRound();
+}
+
+function skipRound() { nextRound(true); }
+
+function newRound() {
+  cards = generate().map(n => ({ value:n, num:n, den:1, used:false, computed:false }));
+  pending = null; op = null; history = []; hintCount = 0; hideMsg();
+  $('roundBadge').textContent = round + '/' + ROUNDS;
+  render();
+}
+
+function gameOver() {
+  let grade, cls;
+  if (score >= 90) { grade='优'; cls='you'; }
+  else if (score >= 70) { grade='良'; cls='liang'; }
+  else if (score >= 40) { grade='中'; cls='zhong'; }
+  else { grade='差'; cls='cha'; }
+  $('gradeLetter').textContent = grade;
+  $('gradeLetter').className = 'grade ' + cls;
+  $('finalScore').textContent = score;
+  $('finalCorrect').textContent = correct + '/' + ROUNDS;
+  $('finalDiff').textContent = { 1:'容易', 2:'一般', 3:'困难' }[diff];
+  $('gameOverModal').classList.add('show');
+}
+
+function newGame() {
+  $('gameOverModal').classList.remove('show');
+  score = 0; correct = 0; round = 1;
+  $('score').textContent = '0';
+  newRound();
+}
+
+function setDifficulty(lv) {
+  if (diff === lv) return; diff = lv;
+  const map = {1:'easy',2:'medium',3:'hard'};
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('on', b.classList.contains(map[lv])));
+  newGame();
+}
+
+function toggleHelp() { $('helpModal').classList.toggle('show'); }
+
+// ---------- keyboard ----------
+document.addEventListener('keydown', e => {
+  if (e.key === '+' || e.key === '-') { e.preventDefault(); pickOp(e.key); return; }
+  if (e.key === '*') { e.preventDefault(); pickOp('×'); return; }
+  if (e.key === '/') { e.preventDefault(); pickOp('÷'); return; }
+  if (e.key === 'Backspace' || e.key === 'Escape' || (e.key === 'z' && e.ctrlKey))
+    { e.preventDefault(); undo(); return; }
+  const k = e.key;
+  if (k >= '0' && k <= '9')
+    for (let i = 0; i < cards.length; i++)
+      if (!cards[i].used && cards[i].value === Number(k)) { tap(i); return; }
+});
+
+newRound();
+</script>
+</body>
+</html>
